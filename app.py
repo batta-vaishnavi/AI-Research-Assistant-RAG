@@ -15,9 +15,22 @@ sys.path.append(str(SRC_DIR))
 
 from generate import generate_answer, generate_without_rag
 from retrieve import retrieve_documents
-from ingest import ingest_single_pdf
+from ingest import ingest_single_pdf, ingest_documents
 
 DATA_DIR = BASE_DIR / "data"
+
+# --------------------------------------------------
+# AUTOMATIC KNOWLEDGE BASE INITIALIZATION
+# --------------------------------------------------
+
+@st.cache_resource
+def initialize_knowledge_base():
+    ingest_documents()
+    return True
+
+
+with st.spinner("Initializing research knowledge base..."):
+    initialize_knowledge_base()
 
 
 # --------------------------------------------------

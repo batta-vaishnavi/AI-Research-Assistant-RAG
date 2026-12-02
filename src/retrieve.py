@@ -14,8 +14,9 @@ model = SentenceTransformer("all-MiniLM-L6-v2")
 # Connect to ChromaDB
 client = chromadb.PersistentClient(path=str(DB_DIR))
 
-collection = client.get_collection(
-    name="ai_ml_documents"
+collection = client.get_or_create_collection(
+    name="ai_ml_documents",
+    metadata={"hnsw:space": "cosine"}
 )
 
 
