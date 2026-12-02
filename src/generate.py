@@ -2,6 +2,7 @@
 import os
 import time
 from pathlib import Path
+import streamlit as st
 
 from dotenv import load_dotenv
 from google import genai
@@ -15,11 +16,19 @@ from retrieve import retrieve_documents
 BASE_DIR = Path(__file__).resolve().parent.parent
 load_dotenv(BASE_DIR / ".env")
 
+# Read API key from local .env or Streamlit Cloud secrets
 API_KEY = os.getenv("GEMINI_API_KEY")
 
 if not API_KEY:
+    try:
+        API_KEY = st.secrets["GEMINI_API_KEY"]
+    except Exception:
+        API_KEY = None
+
+if not API_KEY:
     raise ValueError(
-        "GEMINI_API_KEY not found. Please check your .env file."
+        "GEMINI_API_KEY is missing. Configure it in .env "
+        "or Streamlit Cloud Secrets."
     )
 
 client = genai.Client(api_key=API_KEY)
