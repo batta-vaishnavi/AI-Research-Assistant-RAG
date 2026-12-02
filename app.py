@@ -1,398 +1,648 @@
 
 import streamlit as st
+import html
 import sys
 from pathlib import Path
 
-# ==========================================
-# 1. PROJECT CONFIGURATION
-# ==========================================
+# --------------------------------------------------
+# PROJECT SETUP
+# --------------------------------------------------
 
 BASE_DIR = Path(__file__).resolve().parent
-sys.path.append(str(BASE_DIR / "src"))
+SRC_DIR = BASE_DIR / "src"
+
+sys.path.append(str(SRC_DIR))
 
 from generate import generate_answer, generate_without_rag
 from retrieve import retrieve_documents
+from ingest import ingest_single_pdf
+
+DATA_DIR = BASE_DIR / "data"
+
+
+# --------------------------------------------------
+# PAGE CONFIGURATION
+# --------------------------------------------------
 
 st.set_page_config(
     page_title="AI Research Assistant",
-    page_icon="💜",
-    layout="wide"
+    page_icon="📚",
+    layout="wide",
+    initial_sidebar_state="expanded"
 )
 
 
-# ==========================================
-# 2. LAVENDER & PURPLE THEME
-# ==========================================
+# --------------------------------------------------
+# SUNSET CORAL THEME
+# --------------------------------------------------
 
 st.markdown("""
 <style>
 
-/* Main background */
-[data-testid="stAppViewContainer"] {
-    background: linear-gradient(
-        135deg, #f5f3ff, #ede9fe, #ddd6fe
-    ) !important;
-}
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@600;700&display=swap');
 
-[data-testid="stMain"] {
-    background: transparent !important;
-}
+/* Main application */
 
-/* General text */
-.stMarkdown,
-[data-testid="stMarkdownContainer"],
-[data-testid="stMarkdownContainer"] p,
-[data-testid="stMarkdownContainer"] li {
-    color: #312e81 !important;
-    font-size: 16px;
-    line-height: 1.8;
-}
-
-/* Headings */
-[data-testid="stMarkdownContainer"] h1,
-[data-testid="stMarkdownContainer"] h2,
-[data-testid="stMarkdownContainer"] h3,
-[data-testid="stMarkdownContainer"] h4 {
-    color: #5b21b6 !important;
-}
-
-/* Bold text */
-[data-testid="stMarkdownContainer"] strong,
-[data-testid="stMarkdownContainer"] b {
-    color: #4c1d95 !important;
-}
-
-/* Tables */
-[data-testid="stMarkdownContainer"] table,
-[data-testid="stMarkdownContainer"] th,
-[data-testid="stMarkdownContainer"] td {
-    color: #312e81 !important;
-    border-color: #c4b5fd !important;
-}
-
-/* Code */
-[data-testid="stMarkdownContainer"] code {
-    color: #6d28d9 !important;
-    background-color: #ede9fe !important;
-}
-
-/* Header */
-[data-testid="stHeader"] {
-    background: rgba(245, 243, 255, 0.85);
-}
-
-/* Main title */
-.main-title {
-    text-align: center;
-    font-size: 42px;
-    font-weight: 800;
-    color: #4c1d95;
-    padding: 20px 10px;
-}
-
-/* Subtitle */
-.subtitle {
-    text-align: center;
-    color: #6d28d9;
-    font-size: 18px;
-    margin-bottom: 25px;
+.stApp {
+    background: #FFF7F1 !important;
+    color: #49352E !important;
+    font-family: 'DM Sans', sans-serif;
 }
 
 /* Sidebar */
+
 [data-testid="stSidebar"] {
-    background: linear-gradient(
-        180deg, #ede9fe, #ddd6fe
-    ) !important;
+    background: #FBE5D8 !important;
+    border-right: 1px solid #F1D2C2;
 }
 
-[data-testid="stSidebar"] p,
-[data-testid="stSidebar"] li,
-[data-testid="stSidebar"] label,
-[data-testid="stSidebar"] span {
-    color: #4c1d95 !important;
+[data-testid="stSidebar"] * {
+    color: #49352E !important;
+}
+
+/* Headings */
+
+.main-title {
+    font-family: 'Playfair Display', serif;
+    font-size: 2.7rem;
+    font-weight: 700;
+    color: #49352E;
+    margin-bottom: 0.2rem;
+}
+
+.subtitle {
+    color: #A17E70 !important;
+    font-size: 1rem;
+    margin-bottom: 1.8rem;
+}
+
+h1, h2, h3 {
+    color: #49352E !important;
+}
+
+/* Knowledge base cards */
+
+.info-card {
+    background: #FBE5D8;
+    color: #49352E;
+    padding: 18px;
+    border-radius: 14px;
+    border: 1px solid #F1D2C2;
+    margin-bottom: 12px;
 }
 
 /* Buttons */
-div.stButton > button {
-    background: linear-gradient(
-        90deg, #7c3aed, #a78bfa
-    ) !important;
-    color: white !important;
+
+.stButton > button {
+    background: #C66B4E !important;
+    color: #FFFFFF !important;
     border: none !important;
+    border-radius: 10px;
+    padding: 0.55rem 1.2rem;
+    font-weight: 600;
+}
+
+.stButton > button:hover {
+    background: #A9553D !important;
+    color: #FFFFFF !important;
+}
+
+/* Welcome message */
+
+.welcome-card {
+    background: #FBE5D8 !important;
+    color: #49352E !important;
+    border: 1px solid #F1D2C2;
+    border-radius: 14px;
+    padding: 18px;
+    font-size: 16px;
+    line-height: 1.7;
+    margin: 15px 0;
+}
+
+/* Chat messages */
+
+[data-testid="stChatMessage"] {
+    background: #FFFCFA !important;
+    color: #49352E !important;
+    border: 1px solid #F1D2C2 !important;
+    border-radius: 14px !important;
+    padding: 15px !important;
+    margin-bottom: 12px !important;
+}
+
+[data-testid="stChatMessage"] [data-testid="stMarkdownContainer"],
+[data-testid="stChatMessage"] [data-testid="stMarkdownContainer"] p,
+[data-testid="stChatMessage"] [data-testid="stMarkdownContainer"] li,
+[data-testid="stChatMessage"] [data-testid="stMarkdownContainer"] strong {
+    color: #49352E !important;
+}
+
+/* Chat input */
+
+[data-testid="stBottom"] {
+    background: #FFF7F1 !important;
+}
+
+[data-testid="stBottom"] > div {
+    background: #FFF7F1 !important;
+}
+
+[data-testid="stChatInput"] {
+    background: #FFFCFA !important;
+    border: 1px solid #DDA58F !important;
     border-radius: 12px !important;
-    padding: 12px 20px !important;
-    font-weight: bold !important;
-    width: 100%;
 }
 
-div.stButton > button:hover {
-    background: linear-gradient(
-        90deg, #6d28d9, #8b5cf6
-    ) !important;
+[data-testid="stChatInput"] > div {
+    background: #FFFCFA !important;
 }
 
-/* Input */
-[data-testid="stTextInput"] input {
-    border: 2px solid #c4b5fd !important;
-    border-radius: 10px !important;
-    background-color: white !important;
-    color: #312e81 !important;
+[data-testid="stChatInput"] textarea {
+    background: #FFFCFA !important;
+    color: #49352E !important;
+    -webkit-text-fill-color: #49352E !important;
+    caret-color: #C66B4E !important;
 }
 
-/* Expander */
-[data-testid="stExpander"] {
-    background-color: #f5f3ff !important;
-    border: 1px solid #c4b5fd !important;
+[data-testid="stChatInput"] textarea::placeholder {
+    color: #A17E70 !important;
+    -webkit-text-fill-color: #A17E70 !important;
+    opacity: 1 !important;
+}
+
+[data-testid="stChatInput"] button {
+    background: #C66B4E !important;
+    color: #FFFFFF !important;
+}
+
+/* Other input fields */
+
+div[data-baseweb="input"] input {
+    background: #FFFCFA !important;
+    color: #49352E !important;
+    -webkit-text-fill-color: #49352E !important;
+}
+
+/* Alerts */
+
+[data-testid="stAlert"] {
+    background: #FFF0E8 !important;
+    border: 1px solid #DDA58F !important;
     border-radius: 12px !important;
 }
 
-[data-testid="stExpander"] summary,
-[data-testid="stExpander"] summary p,
-[data-testid="stExpander"] summary span {
-    color: #4c1d95 !important;
+[data-testid="stAlert"] *,
+[data-testid="stAlert"] p {
+    color: #49352E !important;
+    -webkit-text-fill-color: #49352E !important;
 }
 
 /* Captions */
+
+.stCaption,
 [data-testid="stCaptionContainer"] {
-    color: #5b21b6 !important;
+    color: #A17E70 !important;
+}
+
+/* Expanders */
+
+[data-testid="stExpander"] {
+    background: #FFFCFA !important;
+    border: 1px solid #F1D2C2 !important;
+    border-radius: 12px !important;
+}
+
+[data-testid="stExpander"] summary {
+    color: #49352E !important;
+}
+
+/* PDF uploader */
+
+[data-testid="stFileUploader"] {
+    background: #FFFCFA !important;
+    border: 1px solid #DDA58F !important;
+    border-radius: 12px !important;
+    padding: 10px !important;
+}
+
+[data-testid="stFileUploader"] section,
+[data-testid="stFileUploader"] [data-testid="stFileUploaderDropzone"] {
+    background: #FFFCFA !important;
+}
+
+/* Uploader labels and helper text */
+
+[data-testid="stFileUploader"] label,
+[data-testid="stFileUploader"] p,
+[data-testid="stFileUploader"] span,
+[data-testid="stFileUploader"] small {
+    color: #49352E !important;
+    -webkit-text-fill-color: #49352E !important;
+}
+
+/* Upload button */
+
+[data-testid="stFileUploader"] button,
+[data-testid="stFileUploader"] button[kind="secondary"] {
+    background: #C66B4E !important;
+    color: #FFFFFF !important;
+    -webkit-text-fill-color: #FFFFFF !important;
+    border: 1px solid #C66B4E !important;
+    border-radius: 8px !important;
+    opacity: 1 !important;
+}
+
+[data-testid="stFileUploader"] button *,
+[data-testid="stFileUploader"] button p,
+[data-testid="stFileUploader"] button span {
+    color: #FFFFFF !important;
+    -webkit-text-fill-color: #FFFFFF !important;
+}
+
+[data-testid="stFileUploader"] button:hover {
+    background: #A9553D !important;
+    border-color: #A9553D !important;
+}
+
+/* Upload icon */
+
+[data-testid="stFileUploader"] svg {
+    color: #FFFFFF !important;
+    fill: #FFFFFF !important;
+}
+
+/* Selected PDF file */
+
+[data-testid="stFileUploaderFile"] {
+    background: #FBE5D8 !important;
+    border: 1px solid #DDA58F !important;
+    border-radius: 8px !important;
+}
+
+[data-testid="stFileUploaderFile"] *,
+[data-testid="stFileUploader"] [data-testid="stFileUploaderFileName"] {
+    color: #49352E !important;
+    -webkit-text-fill-color: #49352E !important;
+}
+
+/* Upload status messages */
+
+[data-testid="stAlert"] {
+    background: #FFF0E8 !important;
+    border: 1px solid #DDA58F !important;
+    border-radius: 12px !important;
+}
+
+[data-testid="stAlert"] *,
+[data-testid="stAlert"] p {
+    color: #49352E !important;
+    -webkit-text-fill-color: #49352E !important;
 }
 
 /* Footer */
-.footer {
-    text-align: center;
-    color: #6d28d9;
-    font-size: 15px;
-    padding: 15px;
+
+footer {
+    visibility: hidden;
 }
 
 </style>
 """, unsafe_allow_html=True)
 
 
-# ==========================================
-# 3. MAIN HEADER
-# ==========================================
-
-st.markdown(
-    '<div class="main-title">💜 AI Research Assistant</div>',
-    unsafe_allow_html=True
-)
-
-st.markdown(
-    '<div class="subtitle">'
-    'Explore AI and Machine Learning research '
-    'with Retrieval-Augmented Generation'
-    '</div>',
-    unsafe_allow_html=True
-)
-
-st.divider()
-
-
-# ==========================================
-# 4. SIDEBAR NAVIGATION
-# ==========================================
+# --------------------------------------------------
+# SIDEBAR
+# --------------------------------------------------
 
 with st.sidebar:
 
     st.markdown(
-        "<h2 style='color:#4c1d95;'>📚 Knowledge Base</h2>",
+        "<h1 style='font-family:Playfair Display; "
+        "font-size:27px;'>📚 Research Assistant</h1>",
         unsafe_allow_html=True
     )
 
-    st.markdown("""
-    <div style="
-        background-color:#f5f3ff;
-        padding:15px;
-        border-radius:12px;
-        border:1px solid #c4b5fd;
-        color:#4c1d95;
-        line-height:2.2;
-    ">
-        📄 Attention Is All You Need<br>
-        📄 BERT<br>
-        📄 LoRA
-    </div>
-    """, unsafe_allow_html=True)
+    st.caption("Your intelligent research companion")
 
     st.divider()
 
     page = st.radio(
-        "Navigation",
-        [
-            "📚 Research Assistant",
-            "📊 RAG vs Non-RAG"
-        ],
+        "NAVIGATION",
+        ["Research Assistant", "RAG vs Non-RAG"],
         label_visibility="visible"
     )
 
     st.divider()
 
-    st.markdown("""
-    <div style="
-        background-color:#ddd6fe;
-        padding:15px;
-        border-radius:12px;
-        color:#4c1d95;
-        font-size:14px;
-        line-height:1.8;
-    ">
-        <b>⚙️ Powered by:</b><br>
-        ChromaDB<br>
-        Sentence Transformers<br>
-        Gemini
-    </div>
-    """, unsafe_allow_html=True)
+    st.markdown("### Knowledge Base")
 
-    st.caption("AI Research Assistant | RAG Project")
+    pdf_files = sorted(DATA_DIR.glob("*.pdf"), key=lambda p: p.name.lower())
 
+    if pdf_files:
+        st.caption(f"{len(pdf_files)} document(s) available")
 
-# ==========================================
-# 5. RESEARCH ASSISTANT PAGE
-# ==========================================
+        for pdf_file in pdf_files:
+            display_name = (
+                pdf_file.stem.replace("_", " ").replace("-", " ").title()
+            )
 
-if page == "📚 Research Assistant":
+            st.markdown(
+                f"""
+                <div class="info-card">
+                    <b>PDF: {html.escape(display_name)}</b><br>
+                    <small>{html.escape(pdf_file.name)}</small>
+                </div>
+                """,
+                unsafe_allow_html=True
+            )
+    else:
+        st.info("No research PDFs have been added yet.")
 
-    st.markdown("## 📚 Research Assistant")
+    st.divider()
 
-    st.write(
-        "Ask questions about the research papers "
-        "stored in your knowledge base."
+    # PDF UPLOAD SECTION
+    # --------------------------------------------------
+
+    st.markdown("### 📤 Add Research PDF")
+
+    uploaded_pdf = st.file_uploader(
+        "Upload a PDF document",
+        type=["pdf"],
+        help="Upload a research paper to add it to your knowledge base.",
+        max_upload_size=20,
+        key="research_pdf_uploader"
     )
 
-    question = st.text_input(
-        "Enter your research question",
-        placeholder="Example: How does self-attention work?",
-        key="research_question"
+    if uploaded_pdf is not None:
+
+        st.caption(f"Selected: {uploaded_pdf.name}")
+
+        if st.button(
+            "➕ Add to Knowledge Base",
+            use_container_width=True
+        ):
+
+            file_path = None
+
+            try:
+
+                safe_name = Path(uploaded_pdf.name).name
+
+                if uploaded_pdf.size > 20 * 1024 * 1024:
+
+                    st.markdown("""
+                    <div style="
+                        background-color: #FFF0E8;
+                        color: #49352E;
+                        border: 1px solid #C66B4E;
+                        border-radius: 12px;
+                        padding: 14px;
+                        margin-top: 10px;
+                        font-size: 14px;
+                        font-weight: 500;
+                    ">
+                        ⚠️ PDF size must be 20 MB or less.
+                    </div>
+                    """, unsafe_allow_html=True)
+
+                else:
+
+                    file_path = DATA_DIR / safe_name
+
+                    if file_path.exists():
+
+                        st.markdown("""
+                        <div style="
+                            background-color: #FFF0E8;
+                            color: #49352E;
+                            border: 1px solid #C66B4E;
+                            border-radius: 12px;
+                            padding: 14px;
+                            margin-top: 10px;
+                            font-size: 14px;
+                            font-weight: 500;
+                        ">
+                            ⚠️ A PDF with this filename already exists.
+                            Please rename your file before uploading.
+                        </div>
+                        """, unsafe_allow_html=True)
+
+                    else:
+
+                        with st.spinner(
+                            "Processing PDF and creating embeddings..."
+                        ):
+
+                            DATA_DIR.mkdir(
+                                parents=True,
+                                exist_ok=True
+                            )
+
+                            with open(file_path, "wb") as file:
+                                file.write(uploaded_pdf.getbuffer())
+
+                            result = ingest_single_pdf(file_path)
+
+                        st.success(
+                            f"Successfully added {result['filename']}! "
+                            f"{result['pages']} pages and "
+                            f"{result['chunks']} chunks indexed."
+                        )
+
+                        st.rerun()
+
+            except Exception as error:
+
+                if file_path is not None and file_path.exists():
+                    file_path.unlink()
+
+                st.error(f"Could not process PDF: {error}")
+
+    st.divider()
+
+    st.caption(
+        "Powered by ChromaDB • Sentence Transformers • Gemini"
     )
 
-    if st.button("✨ Get Research-Based Answer"):
 
-        if question.strip():
+# --------------------------------------------------
+# RESEARCH ASSISTANT PAGE
+# --------------------------------------------------
+
+if page == "Research Assistant":
+
+    st.markdown(
+        '<div class="main-title">Your Research Space</div>',
+        unsafe_allow_html=True
+    )
+
+    st.markdown(
+        '<div class="subtitle">'
+        'Ask questions, explore research papers, and discover insights '
+        'from your knowledge base.'
+        '</div>',
+        unsafe_allow_html=True
+    )
+
+    # Initialize conversation history
+
+    if "messages" not in st.session_state:
+        st.session_state.messages = []
+
+    col1, col2 = st.columns([5, 1])
+
+    with col1:
+        st.markdown("### 💬 Research Conversation")
+
+    with col2:
+
+        if st.button("Clear Chat", use_container_width=True):
+            st.session_state.messages = []
+            st.rerun()
+
+    # Welcome card
+
+    if not st.session_state.messages:
+
+        st.markdown("""
+        <div class="welcome-card">
+            Hello! I'm your AI Research Assistant.<br>
+            Ask me anything about the research papers in my knowledge base.
+        </div>
+        """, unsafe_allow_html=True)
+
+    # Display conversation history
+
+    for message in st.session_state.messages:
+
+        with st.chat_message(message["role"]):
+
+            if message.get("error"):
+                st.error(message["content"])
+            else:
+                st.markdown(message["content"])
+
+            if message.get("sources"):
+
+                with st.expander("📚 View Retrieved Sources"):
+
+                    for index, doc in enumerate(message["sources"], 1):
+
+                        st.markdown(
+                            f"**Source {index}: {doc['source']}** "
+                            f"— Page {doc['page']}"
+                        )
+
+                        st.write(doc["text"])
+                        st.divider()
+
+    # Chat input
+
+    question = st.chat_input(
+        "Ask something about your research papers..."
+    )
+
+    if question:
+
+        st.session_state.messages.append({
+            "role": "user",
+            "content": question
+        })
+
+        try:
 
             with st.spinner(
-                "🔍 Searching research papers and generating answer..."
+                "Searching documents and generating your answer..."
             ):
 
-                try:
+                answer = generate_answer(question)
 
-                    answer = generate_answer(question)
-                    documents = retrieve_documents(
-                        question,
-                        top_k=3
-                    )
+                documents = retrieve_documents(
+                    question,
+                    top_k=3
+                )
 
-                    st.session_state["research_answer"] = answer
-                    st.session_state["research_documents"] = documents
+            st.session_state.messages.append({
+                "role": "assistant",
+                "content": answer,
+                "sources": documents
+            })
 
-                except Exception as e:
+        except Exception as error:
 
-                    st.error(f"Something went wrong: {e}")
+            st.session_state.messages.append({
+                "role": "assistant",
+                "content": f"Something went wrong: {error}",
+                "sources": [],
+                "error": True
+            })
 
-        else:
-
-            st.warning("Please enter a research question.")
-
-    # Display answer outside the button block
-    if "research_answer" in st.session_state:
-
-        st.divider()
-
-        st.markdown("### 💡 Research-Based Answer")
-
-        st.markdown(
-            st.session_state["research_answer"]
-        )
-
-        st.divider()
-
-        st.markdown("### 📖 Retrieved Research Sources")
-
-        documents = st.session_state.get(
-            "research_documents", []
-        )
-
-        if documents:
-
-            for i, doc in enumerate(documents, start=1):
-
-                source = doc.get("source", "Unknown source")
-                page_number = doc.get("page", "Unknown")
-
-                with st.expander(
-                    f"📄 {i}. {source} — Page {page_number}"
-                ):
-
-                    st.markdown(doc.get("text", "No text available."))
-
-        else:
-
-            st.info("No relevant sources were retrieved.")
+        st.rerun()
 
 
-# ==========================================
-# 6. RAG VS NON-RAG COMPARISON PAGE
-# ==========================================
+# --------------------------------------------------
+# RAG VS NON-RAG COMPARISON PAGE
+# --------------------------------------------------
 
-elif page == "📊 RAG vs Non-RAG":
+elif page == "RAG vs Non-RAG":
 
-    st.markdown("## 📊 RAG vs Non-RAG Comparison")
-
-    st.write(
-        "Compare Gemini's general knowledge with answers "
-        "generated using your research-paper database."
+    st.markdown(
+        '<div class="main-title">RAG vs Non-RAG ⚖️</div>',
+        unsafe_allow_html=True
     )
 
+    st.markdown(
+        '<div class="subtitle">'
+        'Understand how retrieval-augmented generation '
+        'improves document-based answers.'
+        '</div>',
+        unsafe_allow_html=True
+    )
+
+    st.markdown("### Enter a question to compare")
+
     question = st.text_input(
-        "Enter a question for comparison",
-        placeholder="Example: What is the difference between BERT and Transformer?",
+        "Your question",
+        placeholder="Example: What is self-attention in Transformers?",
         key="comparison_question"
     )
 
-    if st.button("✨ Compare RAG vs Non-RAG"):
+    if st.button("Compare Answers", use_container_width=True):
 
-        if question.strip():
+        if not question.strip():
 
-            non_rag_answer = None
-            rag_answer = None
-            documents = []
+            st.warning("Please enter a question first.")
 
-            with st.spinner("🤖 Generating both answers..."):
+        else:
 
-                try:
+            try:
 
-                    non_rag_answer = generate_without_rag(question)
+                with st.spinner("Generating and comparing answers..."):
 
-                except Exception as e:
+                    answer_without_rag = generate_without_rag(question)
 
-                    st.error(f"Without RAG failed: {e}")
-
-                try:
+                    answer_with_rag = generate_answer(question)
 
                     documents = retrieve_documents(
                         question,
                         top_k=3
                     )
 
-                    rag_answer = generate_answer(question)
+                st.session_state.comparison = {
+                    "without_rag": answer_without_rag,
+                    "with_rag": answer_with_rag,
+                    "sources": documents
+                }
 
-                except Exception as e:
+            except Exception as error:
 
-                    st.error(f"With RAG failed: {e}")
-
-            st.session_state["comparison_non_rag"] = non_rag_answer
-            st.session_state["comparison_rag"] = rag_answer
-            st.session_state["comparison_documents"] = documents
-
-        else:
-
-            st.warning("Please enter a question first.")
+                st.error(f"Unable to complete comparison: {error}")
 
     # Display comparison results
-    if (
-        "comparison_non_rag" in st.session_state
-        or "comparison_rag" in st.session_state
-    ):
+
+    if "comparison" in st.session_state:
+
+        result = st.session_state.comparison
 
         st.divider()
 
@@ -401,69 +651,52 @@ elif page == "📊 RAG vs Non-RAG":
         with col1:
 
             st.markdown("### 🌐 Without RAG")
+            st.caption("General knowledge from the language model")
 
-            st.caption("Gemini general knowledge")
-
-            answer = st.session_state.get(
-                "comparison_non_rag"
+            st.markdown(
+                f"<div class='info-card'>"
+                f"{result['without_rag']}"
+                f"</div>",
+                unsafe_allow_html=True
             )
-
-            if answer:
-                st.markdown(answer)
-            else:
-                st.warning("Answer could not be generated.")
 
         with col2:
 
             st.markdown("### 📚 With RAG")
+            st.caption("Answer generated using retrieved documents")
 
-            st.caption("Gemini + Retrieved Research Papers")
-
-            answer = st.session_state.get(
-                "comparison_rag"
+            st.markdown(
+                f"<div class='info-card'>"
+                f"{result['with_rag']}"
+                f"</div>",
+                unsafe_allow_html=True
             )
 
-            if answer:
-                st.markdown(answer)
-            else:
-                st.warning("Answer could not be generated.")
+        if result["sources"]:
 
-        st.divider()
+            st.markdown("### Retrieved Research Sources")
 
-        st.markdown("### 📖 Retrieved Research Sources")
-
-        documents = st.session_state.get(
-            "comparison_documents", []
-        )
-
-        if documents:
-
-            for i, doc in enumerate(documents, start=1):
-
-                source = doc.get("source", "Unknown source")
-                page_number = doc.get("page", "Unknown")
+            for index, doc in enumerate(result["sources"], 1):
 
                 with st.expander(
-                    f"📄 {i}. {source} — Page {page_number}"
+                    f"Source {index}: {doc['source']} — Page {doc['page']}"
                 ):
 
-                    st.markdown(doc.get("text", "No text available."))
-
-        else:
-
-            st.info("No retrieved sources are available.")
+                    st.write(doc["text"])
 
 
-# ==========================================
-# 7. FOOTER
-# ==========================================
+# --------------------------------------------------
+# FOOTER
+# --------------------------------------------------
 
-st.markdown("---")
+st.divider()
 
-st.markdown("""
-<div class="footer">
-    Made with 💜 using Retrieval-Augmented Generation
-    <br>
-    Powered by ChromaDB, Sentence Transformers and Gemini
-</div>
-""", unsafe_allow_html=True)
+st.markdown(
+    """
+    <div style="text-align:center; color:#A17E70; padding:15px;">
+        Built for smarter research<br>
+        <small>Retrieval-Augmented Generation • ChromaDB • Gemini</small>
+    </div>
+    """,
+    unsafe_allow_html=True
+)
